@@ -1,0 +1,36 @@
+name: kontrola-sonda
+on:
+  push:
+    branches: [ "ci/kontrola-enum-sonda" ]
+permissions:
+  contents: read
+jobs:
+  sonda:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            10.0.x
+          global-json-file: global.json
+      - name: fix
+        run: dotnet run --project probe -c Debug > fix.txt || { cat fix.txt; exit 1; }
+      - name: base
+        run: |
+          git show 689fe11:src/TestableIO.System.IO.Abstractions.TestingHelpers/MockDirectory.cs > src/TestableIO.System.IO.Abstractions.TestingHelpers/MockDirectory.cs
+          dotnet run --project probe -c Debug > base.txt || { cat base.txt; exit 1; }
+      - name: compare
+        run: |
+          echo "=FIX="; grep -vE '^OK' fix.txt
+          echo "=BASE="; grep -vE '^OK' base.txt
